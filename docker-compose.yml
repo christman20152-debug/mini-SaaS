@@ -1,0 +1,136 @@
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+
+function Settings({ user, apiBase }) {
+  const [settings, setSettings] = useState(null);
+  const [formData, setFormData] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    loadSettings();
+  }, []);
+
+  const loadSettings = async () => {
+    try {
+      setLoading(true);
+      const res = await axios.get(`${apiBase}/settings`);
+      setSettings(res.data.data);
+      setFormData(res.data.data);
+    } catch (err) {
+      setMessage('Failed to load settings');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleChange = (e) => {
+    const { name, value, checked, type } = e.target;
+    setFormData({
+      ...formData,
+      [name]: type === 'checkbox' ? checked : value,
+      features: type === 'checkbox' ? { ...formData.features, [name]: checked } : formData.features
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      setSaving(true);
+      await axios.patch(`${apiBase}/settings`, formData);
+      setMessage('Settings updated successfully');
+      setTimeout(() => setMessage(''), 3000);
+    } catch (err) {
+      setMessage('Failed to save settings');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <div className="page"><p>Loading...</p></div>;
+
+  return (
+    <div className="page">
+      <h1>Application Settings</h1>
+      {message && <div className={message.includes('success') ? 'success-message' : 'error-message'}>{message}</div>}
+      
+      <form onSubmit={handleSubmit} className="settings-form">
+        <div className="form-group">
+          <label>Application Name</label>
+          <input
+            type="text"
+            name="applicationName"
+            value={formData.applicationName || ''}
+            onChange={handleChange}
+            disabled={user?.role !== 'admin' && !user?.permissions?.canEditSettings}
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Description</label>
+          <textarea
+            name="description"
+            value={formData.description || ''}
+            onChange={handleChange}
+            disabled={user?.role !== 'admin' && !user?.permissions?.canEditSettings}
+            rows="4"
+          />
+        </div>
+
+        <fieldset>
+          <legend>Features</legend>
+          <div className="checkbox-group">
+            <label>
+              <input
+                type="checkbox"
+                name="enableFeature1"
+                checked={formData.features?.enableFeature1 || false}
+                onChange={handleChange}
+                disabled={user?.role !== 'admin' && !user?.permissions?.canEditSettings}
+              />
+              Enable Feature 1
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                name="enableFeature2"
+                checked={formData.features?.enableFeature2 || false}
+                onChange={handleChange}
+                disabled={user?.role !== 'admin' && !user?.permissions?.canEditSettings}
+              />
+              Enable Feature 2
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                name="enableFeature3"
+                checked={formData.features?.enableFeature3 || false}
+                onChange={handleChange}
+                disabled={user?.role !== 'admin' && !user?.permissions?.canEditSettings}
+              />
+              Enable Feature 3
+            </label>
+          </div>
+        </fieldset>
+
+        <div className="form-group">
+          <label>Monthly API Quota</label>
+          <input
+            type="number"
+            name="monthlyQuota"
+            value={formData.billing?.monthlyQuota || 1000}
+            onChange={(e) => setFormData({ ...formData, billing: { ...formData.billing, monthlyQuota: e.target.value } })}
+            disabled={user?.role !== 'admin' && !user?.permissions?.canEditSettings}
+          />
+        </div>
+
+        <button type="submit" disabled={saving || (user?.role !== 'admin' && !user?.permissions?.canEditSettings)}>
+          {saving ? 'Saving...' : 'Save Settings'}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+export default Settings;
